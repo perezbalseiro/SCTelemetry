@@ -1,0 +1,10 @@
+{
+  "name": "SC Telemetry Panel",
+  "short_name": "SC Panel",
+  "start_url": "/",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#05090f",
+  "theme_color": "#05090f",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+  <meta name="theme-color" content="#05090f" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="SC Panel" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="/icon.svg" />
+  <link rel="stylesheet" href="/app.css" />
+  <title>SC Telemetry Panel</title>
+</head>
+<body>
+  <header class="top">
+    <div class="link" id="link"><span class="dot"></span><span id="link-text">Conectando…</span></div>
+    <div class="ship" id="ship">—</div>
+    <div class="where" id="where"></div>
+    <button class="icon-btn" id="fullscreen" title="Pantalla completa" aria-label="Pantalla completa">⛶</button>
+  </header>
+
+  <main id="page" class="grid"></main>
+
+  <nav class="tabs" id="tabs"></nav>
+
+  <div class="overlay" id="pair" hidden>
+    <div class="card">
+      <h1>Emparejar con el PC</h1>
+      <p>Escanea el código QR que muestra el programa del PC, o pega aquí la dirección que imprime.</p>
+      <input id="pair-url" placeholder="http://192.168.1.20:8420/#token=…" autocomplete="off" />
+      <button id="pair-go">Conectar</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" hidden></div>
+  <footer class="disclaimer">Herramienta no oficial. No está respaldada por Cloud Imperium Games ni RSI.</footer>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

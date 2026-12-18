@@ -83,6 +83,18 @@ npm run demo
 Arranca un juego simulado que habla la misma API gRPC y reacciona a los botones (el tren sube y
 baja, cambian los modos, el viaje cuántico cuenta atrás…), y el puente conectado a él.
 
+La demo va cambiando sola de situación para que veas el cambio automático de página:
+sentado de piloto 30 s → a pie 20 s → sentado de tripulante 20 s → a pie 15 s, y vuelta a empezar.
+También puedes cambiarla tú con el teclado en la consola de la demo:
+
+| Tecla | Situación | Página del panel |
+|---|---|---|
+| `P` | Sentado de piloto | PILOTO |
+| `C` | Sentado de tripulante | NAVE |
+| `A` | A pie | VITALES |
+| `E` | EVA | VITALES |
+| `Espacio` | Activa o para el ciclo automático | |
+
 ## Páginas
 
 | Página | Qué muestra | Cuándo se abre sola (AUTO) |

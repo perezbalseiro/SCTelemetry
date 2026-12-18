@@ -554,7 +554,8 @@ function update() {
   const f = frame;
   if (!f) return;
   const v = V(f);
-  $("#ship").textContent = v ? v.name : ACT(f)?.player_name || "A pie";
+  const loco = enumTail(ACT(f)?.locomotion, "ACTOR_LOCOMOTION_STATE_");
+  $("#ship").textContent = v ? v.name : [loco === "EVA" ? "EVA" : "A pie", ACT(f)?.player_name].filter(Boolean).join(" · ");
   const loc = get(ACT(f), "location.hierarchy") ?? [];
   $("#where").textContent = loc.map((x) => x.display_name).slice(-2).join(" › ");
 
@@ -568,7 +569,12 @@ function update() {
   if (autoSwitch) {
     const want = autoPage(f);
     if (want && want !== manualFrom) manualFrom = null; // situation changed: automatic again
-    if (want && manualFrom == null && want !== current) { showPage(want); return; }
+    if (want && manualFrom == null && want !== current) {
+      const why = { pilot: "Sentado de piloto", ship: "Sentado de tripulante", self: "A pie" }[want];
+      showPage(want);
+      toast(`${why} → ${PAGES[want].name}`, false);
+      return;
+    }
   }
   for (const w of widgets) w.update(f);
 }

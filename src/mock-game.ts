@@ -11,8 +11,15 @@ const { values: args } = parseArgs({
     port: { type: "string", default: "2942" },
     passphrase: { type: "string", default: "demo" },
     "interval-ms": { type: "string", default: "50" },
+    // Cycle through sitting as pilot, walking, sitting as crew… so the panel's pages switch.
+    "no-cycle": { type: "boolean", default: false },
   },
 });
+
+type Scene = "pilot" | "crew" | "foot" | "eva";
+const SCENE_NAMES: Record<Scene, string> = { pilot: "sentado de piloto", crew: "sentado de tripulante", foot: "a pie", eva: "en EVA" };
+// Demo timeline: seconds in each situation, repeated.
+const TIMELINE: [Scene, number][] = [["pilot", 30], ["foot", 20], ["crew", 20], ["foot", 15]];
 
 const NAV = "VEHICLE_MASTER_MODE_NAVIGATION";
 const SCM = "VEHICLE_MASTER_MODE_SCM";
@@ -22,7 +29,9 @@ const ANN_OK = "ANNUNCIATOR_STATE_NOMINAL";
 const sim = {
   seq: 0,
   t0: Date.now(),
-  seated: true,
+  scene: "pilot" as Scene,
+  sceneSince: Date.now(),
+  autoCycle: true,
   gear: "VEHICLE_COMPONENT_DEPLOYMENT_STATE_DEPLOYED",
   gearTimer: 0,
   landed: false, // the demo starts in flight, just after take-off
@@ -141,7 +150,7 @@ function applyAction(name: string): string {
     case "v_ifcs_vector_decoupling_toggle": toggleIfcs("ifcs_coupled"); break;
     case "v_ifcs_core_toggle": toggleIfcs("ifcs_core"); break;
     case "v_ifcs_reset_gmeter_max": s.gMax = 1; break;
-    case "v_eject": s.seated = false; s.pendingEvents.push("GAME_EVENT_TYPE_ACTOR_LEAVE_SEAT"); break;
+    case "v_eject": setScene("eva"); break;
     default: break; // accepted, no visible effect in the simulation
   }
   return "OK";
@@ -174,6 +183,7 @@ function buildFrame() {
     else s.qt = "QUANTUM_TRAVEL_STATE_IDLE";
   }
 
+  const seated = s.scene === "pilot" || s.scene === "crew";
   const flying = !s.landed && s.power && s.powerGroups.engines;
   const inQt = s.qt.endsWith("TRAVELING");
   const speed = inQt ? 0.2 * 299_792_458 : flying ? 140 + 80 * Math.sin(t / 6) + 20 * Math.sin(t * 1.7) : 0;
@@ -225,11 +235,11 @@ function buildFrame() {
         intoxication_level: 0,
       },
       state: {
-        locomotion: s.seated ? "ACTOR_LOCOMOTION_STATE_SEATED" : "ACTOR_LOCOMOTION_STATE_ON_FOOT",
-        crew_role: s.seated ? "ACTOR_CREW_ROLE_PILOT" : undefined,
-        seat_name: s.seated ? "Pilot Seat" : "",
+        locomotion: seated ? "ACTOR_LOCOMOTION_STATE_SEATED" : s.scene === "eva" ? "ACTOR_LOCOMOTION_STATE_EVA" : "ACTOR_LOCOMOTION_STATE_ON_FOOT",
+        crew_role: seated ? (s.scene === "pilot" ? "ACTOR_CREW_ROLE_PILOT" : "ACTOR_CREW_ROLE_CREW") : undefined,
+        seat_name: s.scene === "pilot" ? "Pilot Seat" : s.scene === "crew" ? "Copilot Seat" : "",
         uec_balance: s.uec,
-        operator_mode: s.seated ? (inQt || s.qt.endsWith("ALIGNING") ? "ACTOR_OPERATOR_MODE_QUANTUM_NAVIGATION" : "ACTOR_OPERATOR_MODE_FLIGHT") : undefined,
+        operator_mode: seated ? (inQt || s.qt.endsWith("ALIGNING") ? "ACTOR_OPERATOR_MODE_QUANTUM_NAVIGATION" : "ACTOR_OPERATOR_MODE_FLIGHT") : undefined,
         location: {
           hierarchy: [
             { id: "Stanton", display_name: "Stanton" },
@@ -262,7 +272,7 @@ function buildFrame() {
   };
   s.contractSentRev = s.contractRev;
 
-  if (s.seated) {
+  if (seated) {
     frame.vehicle = {
       state: {
         name: "Drake Cutlass Black",
@@ -372,22 +382,62 @@ server.addService(GameTelemetryService.service, {
     const now = Date.now();
     if (now - (lastPress.get(name) ?? 0) < 200) return reply("RATE_LIMITED");
     lastPress.set(name, now);
-    if (!sim.seated && name.startsWith("v_")) return reply("MAP_INACTIVE");
+    if (!(sim.scene === "pilot" || sim.scene === "crew") && name.startsWith("v_")) return reply("MAP_INACTIVE");
     const status = applyAction(name);
     console.log(`[mock] ${name} -> ${status}`);
     reply(status);
   },
 });
 
-// Back in the seat after ejecting, so the demo keeps going.
+function setScene(scene: Scene) {
+  sim.sceneSince = Date.now();
+  if (scene === sim.scene) return;
+  const wasSeated = sim.scene === "pilot" || sim.scene === "crew";
+  const seated = scene === "pilot" || scene === "crew";
+  if (wasSeated) sim.pendingEvents.push("GAME_EVENT_TYPE_ACTOR_LEAVE_SEAT");
+  if (seated) sim.pendingEvents.push("GAME_EVENT_TYPE_ACTOR_ENTER_SEAT");
+  sim.scene = scene;
+  sim.sceneSince = Date.now();
+  console.log(`[mock] ahora estás ${SCENE_NAMES[scene]}`);
+}
+
+// The demo timeline: move to the next situation when this one has lasted long enough.
+sim.autoCycle = !args["no-cycle"];
+let cycleStep = 0;
 setInterval(() => {
-  if (!sim.seated) {
-    sim.seated = true;
-    sim.pendingEvents.push("GAME_EVENT_TYPE_ACTOR_ENTER_SEAT");
-  }
-}, 15_000);
+  if (!sim.autoCycle) return;
+  if (Date.now() - sim.sceneSince < TIMELINE[cycleStep][1] * 1000) return;
+  cycleStep = (cycleStep + 1) % TIMELINE.length;
+  setScene(TIMELINE[cycleStep][0]);
+}, 500);
+
+// Keys in the console to change the situation by hand.
+if (process.stdin.isTTY) {
+  try {
+    process.stdin.setRawMode(true);
+    process.stdin.resume();
+    process.stdin.on("data", (buf) => {
+      const k = buf.toString().toLowerCase();
+      if (k === "\u0003") process.exit(0); // Ctrl+C
+      const map: Record<string, Scene> = { p: "pilot", c: "crew", a: "foot", e: "eva" };
+      if (map[k]) {
+        sim.autoCycle = false;
+        setScene(map[k]);
+      } else if (k === " ") {
+        sim.autoCycle = !sim.autoCycle;
+        console.log(`[mock] ciclo automático ${sim.autoCycle ? "activado" : "desactivado"}`);
+      }
+    });
+  } catch {}
+}
 
 server.bindAsync(`127.0.0.1:${args.port}`, grpc.ServerCredentials.createInsecure(), (err, port) => {
   if (err) throw err;
   console.log(`Juego simulado escuchando en 127.0.0.1:${port} (passphrase: "${args.passphrase}")`);
+  console.log(
+    sim.autoCycle
+      ? `La demo va cambiando sola: ${TIMELINE.map(([sc, t]) => `${SCENE_NAMES[sc]} ${t}s`).join(" → ")}.`
+      : "Ciclo automático desactivado.",
+  );
+  console.log("Teclas: P = sentarse de piloto, C = de tripulante, A = a pie, E = EVA, espacio = ciclo automático on/off.");
 });

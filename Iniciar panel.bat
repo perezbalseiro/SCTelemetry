@@ -28,7 +28,7 @@ echo    SC Telemetry - Panel de nave
 echo ===========================================
 echo   1. Demo (juego simulado)
 echo   2. Juego real
-echo   3. Juego real con passphrase manual
+echo   3. Cambiar la passphrase guardada y arrancar
 echo   4. Reinstalar dependencias
 echo   5. Salir
 echo.
@@ -45,18 +45,24 @@ call npm run demo
 goto fin
 
 :real
+set "SC_TELEMETRY_PASSPHRASE="
+if exist "passphrase.txt" (
+  set /p SC_TELEMETRY_PASSPHRASE=<"passphrase.txt"
+  echo Usando la passphrase guardada en passphrase.txt
+) else (
+  echo No hay passphrase.txt; se buscara en el perfil del juego.
+)
 echo Arrancando el panel con el juego real. Ctrl+C para pararlo.
 call npm start
 goto fin
 
 :realpass
 set "PASS="
-set /p "PASS=Pega la Game Telemetry Passphrase: "
+set /p "PASS=Pega la nueva Game Telemetry Passphrase: "
 if "%PASS%"=="" goto menu
-set "SC_TELEMETRY_PASSPHRASE=%PASS%"
-echo Arrancando el panel con el juego real. Ctrl+C para pararlo.
-call npm start
-goto fin
+>"passphrase.txt" (echo %PASS%)
+echo Passphrase guardada en passphrase.txt
+goto real
 
 :reinstall
 call npm install
